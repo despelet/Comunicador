@@ -520,6 +520,7 @@ private fun abrirCategoriaDetalle(categoryId: String, categoryName: String) {
         }
     }
 
+    //opciones eliminar  categoria
     private fun mostrarOpcionesCategoria(cat: CategoryPreview) {
 
         Log.d(
@@ -534,7 +535,7 @@ private fun abrirCategoriaDetalle(categoryId: String, categoryName: String) {
         // =========================
 
         val opcionesView = layoutInflater.inflate(
-            R.layout.dialog_opciones_categoria,
+            R.layout.dialog_opciones_categoria, // para eliminar
             null
         )
 

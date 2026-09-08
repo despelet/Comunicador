@@ -2,7 +2,9 @@
 <resources>
     <style name="Theme.Comunic" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/color1</item>
-        <item name="android:statusBarColor">@color/color5</item>
+
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
     <style name="ThemeOverlay.Comunic.AlertDialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
         <item name="colorPrimary">@color/color1</item>
@@ -11,7 +13,10 @@
     <style name="Theme.Comunic.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/white</item>
         <item name="colorPrimary">@color/color1</item>
-        <item name="android:statusBarColor">@color/color5</item>
+
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+
         <item name="windowSplashScreenAnimatedIcon">
             @drawable/bicom_logo2
         </item>

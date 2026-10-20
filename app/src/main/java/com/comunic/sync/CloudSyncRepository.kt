@@ -13,10 +13,18 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 import android.net.Uri
 import com.comunic.dialog.SyncProgressDialog
+import com.google.firebase.FirebaseException
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 
 class CloudSyncRepository(
     private val context: Context
@@ -30,40 +38,60 @@ class CloudSyncRepository(
 
 
 
-    suspend fun uploadAll(syncDialog: SyncProgressDialog? = null) {
 
-        val firebaseUser =
-            auth.currentUser ?: run {
-                Log.w(TAG, "No hay usuario Firebase conectado")
-                return
-            }
+    suspend fun uploadAll(
+        syncDialog: SyncProgressDialog? = null
+    ) {
+        val firebaseUser = auth.currentUser ?: run {
+            Log.w(TAG, "No hay usuario Firebase conectado")
+            return
+        }
 
         val uid = firebaseUser.uid
         val userId = sessionManager.getCurrentUserId()
 
         Log.d(TAG, "uploadAll uid=$uid userId=$userId")
 
-        uploadProfile(
-            uid = uid,
-            displayName = firebaseUser.displayName
-                ?: sessionManager.getDisplayName()
-                ?: "",
-            email = firebaseUser.email ?: ""
-        )
-
-        uploadCategories(userId)
-        uploadCategoryItems(userId)
-        uploadMedia(userId = userId, syncDialog = syncDialog)
-        firestore.collection("users").document(uid).update(
-                mapOf(
-                    "lastSync" to System.currentTimeMillis()
-                )
+        ejecutarEtapa(uid, "uploadProfile") {
+            uploadProfile(
+                uid = uid,
+                displayName = firebaseUser.displayName
+                    ?: sessionManager.getDisplayName()
+                    ?: "",
+                email = firebaseUser.email ?: ""
             )
-            .await()
+        }
+
+        ejecutarEtapa(uid, "uploadCategories") {
+            uploadCategories(userId)
+        }
+
+        ejecutarEtapa(uid, "uploadCategoryItems") {
+            uploadCategoryItems(userId)
+        }
+
+        ejecutarEtapa(uid, "uploadMedia") {
+            uploadMedia(
+                userId = userId,
+                syncDialog = syncDialog
+            )
+        }
+
+        ejecutarEtapa(uid, "updateLastSync") {
+            firestore.collection("users")
+                .document(uid)
+                .update(
+                    "lastSync",
+                    System.currentTimeMillis()
+                )
+                .await()
+        }
+
         sessionManager.setLastSyncAt(System.currentTimeMillis())
 
         Log.d(TAG, "uploadAll finalizado")
     }
+
 
 
 
@@ -144,83 +172,78 @@ class CloudSyncRepository(
         Log.d(TAG, "CategoryItems subidos: ${items.size}")
     }
 
+
     private suspend fun uploadMedia(
         userId: String,
         syncDialog: SyncProgressDialog?
     ) {
-
         verificarMediaLocal(userId)
 
-        //val mediaItems = db.mediaDao().getAllMediaForSync(userId) // getAllMediaForSync sube los isDelete=true tamvbien. no me sirve esto
+        val mediaItems = db.mediaDao()
+            .getMediaForUpload(userId)
+            .filter { media ->
+                val file = File(Uri.parse(media.localUri).path ?: "")
 
-        val mediaItems =
-            db.mediaDao()
-                .getMediaForUpload(userId) // no se sincronzian eliminados ni archivos inexistentes
-                .filter { media ->
-                    val file = File(Uri.parse(media.localUri).path ?: "")
-                    if (!file.exists()) {
-                        Log.w(
-                            TAG,
-                            "No se sincroniza ${media.displayName}: archivo inexistente."
-                        )
-                    }
-
-                    file.exists()
+                if (!file.exists()) {
+                    Log.w(
+                        TAG,
+                        "No se sincroniza ${media.displayName}: archivo inexistente."
+                    )
                 }
+
+                file.exists()
+            }
 
         val uid = auth.currentUser?.uid ?: return
 
-        // Leemos UNA SOLA VEZ todos los metadatos remotos.
-        // Firestore será nuestro índice de sincronización.
-        val remoteMediaMap =
-            firestore
-                .collection("users")
-                .document(uid)
-                .collection("media_items")
-                .get()
-                .await()
-                .documents
-                .associate { doc ->
+        val remoteMediaMap = firestore
+            .collection("users")
+            .document(uid)
+            .collection("media_items")
+            .get()
+            .await()
+            .documents
+            .associate { doc ->
+                val mediaId = doc.getString("mediaId") ?: doc.id
 
-                    val mediaId = doc.getString("mediaId") ?: doc.id
-
-                    mediaId to RemoteMediaInfo(
-                        contentHash = doc.getString("contentHash").orEmpty(),
-                        storagePath = doc.getString("storagePath").orEmpty(),
-                        updatedAt = doc.getLong("updatedAt") ?: 0L
-                    )
-                }
+                mediaId to RemoteMediaInfo(
+                    contentHash = doc.getString("contentHash").orEmpty(),
+                    storagePath = doc.getString("storagePath").orEmpty(),
+                    updatedAt = doc.getLong("updatedAt") ?: 0L
+                )
+            }
 
         val batch = firestore.batch()
         val total = mediaItems.size
 
         mediaItems.forEachIndexed { index, media ->
             currentCoroutineContext().ensureActive()
-            syncDialog?.updateProgress(
-                current = index,
-                total = total,
-                estado = "Subiendo archivos",
-                detalle = media.displayName
-            )
 
-            val remoteMedia = remoteMediaMap[media.mediaId]
-            val needsUpload = remoteMedia?.contentHash != media.contentHash
+            try {
+                syncDialog?.updateProgress(
+                    current = index,
+                    total = total,
+                    estado = "Subiendo archivos",
+                    detalle = media.displayName
+                )
 
-            when {
-                remoteMedia == null ->
-                    Log.d(TAG, "Media nueva: ${media.displayName}")
-                needsUpload ->
-                    Log.d(TAG, "Media modificada: ${media.displayName}")
-                else ->
-                    Log.d(TAG, "Media sin cambios: ${media.displayName}")
-            }
+                val remoteMedia = remoteMediaMap[media.mediaId]
+                val needsUpload =
+                    remoteMedia?.contentHash != media.contentHash
 
-            val defaultStoragePath =
-                "users/$uid/media/${media.mediaId}.${if (media.mediaType == "video") "mp4" else "jpg"}"
+                Log.d(
+                    TAG,
+                    "MEDIA_UPLOAD_START index=$index " +
+                            "mediaId=${media.mediaId} " +
+                            "nombre=${media.displayName} " +
+                            "needsUpload=$needsUpload"
+                )
 
-            val storagePath =
-                if (needsUpload) {
+                val defaultStoragePath =
+                    "users/$uid/media/${media.mediaId}." +
+                            if (media.mediaType == "video") "mp4" else "jpg"
 
+                val storagePath = if (needsUpload) {
                     uploadMediaFile(
                         uid = uid,
                         mediaId = media.mediaId,
@@ -233,41 +256,79 @@ class CloudSyncRepository(
                         ?: defaultStoragePath
                 }
 
-            val ref =
-                firestore
+                val ref = firestore
                     .collection("users")
                     .document(uid)
                     .collection("media_items")
                     .document(media.mediaId)
 
-            batch.set(
-                ref,
-                mapOf(
-                    "mediaId" to media.mediaId,
-                    "displayName" to media.displayName,
-                    "localUri" to media.localUri,
-                    "mediaType" to media.mediaType,
-                    "storagePath" to storagePath,
-                    "contentHash" to media.contentHash,
-                    "createdAt" to media.createdAt,
-                    "updatedAt" to media.updatedAt,
-                    "isDeleted" to media.isDeleted,
-                    "ownerUserId" to media.ownerUserId
+                batch.set(
+                    ref,
+                    mapOf(
+                        "mediaId" to media.mediaId,
+                        "displayName" to media.displayName,
+                        "localUri" to media.localUri,
+                        "mediaType" to media.mediaType,
+                        "storagePath" to storagePath,
+                        "contentHash" to media.contentHash,
+                        "createdAt" to media.createdAt,
+                        "updatedAt" to media.updatedAt,
+                        "isDeleted" to media.isDeleted,
+                        "ownerUserId" to media.ownerUserId
+                    )
                 )
-            )
 
-            syncDialog?.updateProgress(
-                current = index + 1,
-                total = total,
-                estado = "Subiendo archivos",
-                detalle = media.displayName
-            )
+                syncDialog?.updateProgress(
+                    current = index + 1,
+                    total = total,
+                    estado = "Subiendo archivos",
+                    detalle = media.displayName
+                )
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+                Log.e(
+                    TAG,
+                    "SYNC_MEDIA_ERROR index=$index " +
+                            "mediaId=${media.mediaId} " +
+                            "nombre=${media.displayName}",
+                    e
+                )
+
+                registrarDiagnostico(
+                    uid = uid,
+                    etapa = "uploadMedia_item",
+                    error = e,
+                    elemento = media.displayName
+                )
+
+                throw e
+            }
         }
 
-        batch.commit().await()
+        try {
+            batch.commit().await()
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Error confirmando batch de media", e)
+
+            registrarDiagnostico(
+                uid = uid,
+                etapa = "uploadMedia_batchCommit",
+                error = e
+            )
+
+            throw e
+        }
 
         Log.d(TAG, "Media subidos: ${mediaItems.size}")
     }
+
 
 
     private suspend fun uploadMediaFile(
@@ -316,42 +377,51 @@ class CloudSyncRepository(
 
     ///////////////// DOWNLOAD
 
-
-
     suspend fun downloadAll(
         syncDialog: SyncProgressDialog? = null
     ) {
-        //    downloadAll() es la función principal. Verifica que haya usuario Firebase, toma su uid,
-        //    guarda ese uid como currentUserId, y llama en orden a las descargas: perfil, categorías,
-        //    elementos de categorías y media.
+        val firebaseUser = auth.currentUser ?: run {
+            Log.w(TAG, "No hay usuario Firebase conectado")
+            return
+        }
 
-            val firebaseUser =
-                auth.currentUser ?: run {
-                    Log.w(TAG, "No hay usuario Firebase conectado")
-                    return
-                }
+        val uid = firebaseUser.uid
 
-            val uid = firebaseUser.uid
+        try {
+            sessionManager.setCurrentUserId(uid)
 
-            try {
-                sessionManager.setCurrentUserId(uid)
-
+            ejecutarEtapa(uid, "downloadProfile") {
                 downloadProfile(uid)
+            }
+
+            ejecutarEtapa(uid, "downloadCategories") {
                 downloadCategories(uid)
+            }
+
+            ejecutarEtapa(uid, "downloadCategoryItems") {
                 downloadCategoryItems(uid)
+            }
+
+            ejecutarEtapa(uid, "downloadMedia") {
                 downloadMedia(
                     uid = uid,
                     syncDialog = syncDialog
                 )
-                sessionManager.setLastSyncAt(System.currentTimeMillis())
-
-                Log.d(TAG, "downloadAll finalizado")
-
-            } catch (e: Exception) {
-                Log.e(TAG, "Error en downloadAll", e)
-                throw e
             }
+
+            sessionManager.setLastSyncAt(System.currentTimeMillis())
+
+            Log.d(TAG, "downloadAll finalizado")
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Error en downloadAll", e)
+            throw e
         }
+    }
+
 
     private suspend fun downloadProfile(uid: String) {
 
@@ -445,24 +515,23 @@ class CloudSyncRepository(
         Log.d(TAG, "CategoryItems descargados: ${snapshot.size()}")
     }
 
+
     private suspend fun downloadMedia(
         uid: String,
         syncDialog: SyncProgressDialog?
     ) {
-
-        val snapshot =
-            firestore
-                .collection("users")
-                .document(uid)
-                .collection("media_items")
-                //.whereEqualTo("isDeleted", false)
-                .get()
-                .await()
+        val snapshot = firestore
+            .collection("users")
+            .document(uid)
+            .collection("media_items")
+            .get()
+            .await()
 
         val total = snapshot.size()
 
         snapshot.documents.forEachIndexed { index, doc ->
             currentCoroutineContext().ensureActive()
+
             val mediaId = doc.getString("mediaId") ?: doc.id
             val displayName = doc.getString("displayName") ?: ""
             val mediaType = doc.getString("mediaType") ?: "image"
@@ -476,49 +545,83 @@ class CloudSyncRepository(
                 detalle = displayName
             )
 
-            Log.d(TAG, "MEDIA_DOWNLOAD mediaId=$mediaId storagePath=$storagePath")
+            try {
+                Log.d(
+                    TAG,
+                    "MEDIA_DOWNLOAD_START index=$index " +
+                            "mediaId=$mediaId " +
+                            "nombre=$displayName " +
+                            "storagePath=$storagePath"
+                )
 
-            val localMedia = db.mediaDao().getById(mediaId)// consulta room y firestore y decide si descargar
+                val localMedia = db.mediaDao().getById(mediaId)
 
-            val localUri =
-                if (storagePath.isNotBlank()) {
+                val localUri = if (storagePath.isNotBlank()) {
                     downloadMediaFile(
                         mediaId = mediaId,
                         displayName = displayName,
                         mediaType = mediaType,
                         storagePath = storagePath,
-                        localContentHash = localMedia?.contentHash.orEmpty(),
+                        localContentHash =
+                            localMedia?.contentHash.orEmpty(),
                         remoteContentHash = contentHash
                     )
                 } else {
                     doc.getString("localUri") ?: ""
                 }
 
-            val media =
-                MediaEntity(
+                val media = MediaEntity(
                     mediaId = mediaId,
                     displayName = displayName,
                     localUri = localUri,
                     mediaType = mediaType,
-                    createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
-                    updatedAt = doc.getLong("updatedAt") ?: System.currentTimeMillis(),
+                    createdAt = doc.getLong("createdAt")
+                        ?: System.currentTimeMillis(),
+                    updatedAt = doc.getLong("updatedAt")
+                        ?: System.currentTimeMillis(),
                     isDeleted = doc.getBoolean("isDeleted") ?: false,
                     ownerUserId = uid,
                     storagePath = storagePath,
                     contentHash = contentHash
                 )
 
-            db.mediaDao().upsert(media)
+                db.mediaDao().upsert(media)
 
-            syncDialog?.updateProgress(
-                current = index + 1,
-                total = total,
-                estado = "Descargando archivos",
-                detalle = displayName
-            )
+                syncDialog?.updateProgress(
+                    current = index + 1,
+                    total = total,
+                    estado = "Descargando archivos",
+                    detalle = displayName
+                )
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+                Log.e(
+                    TAG,
+                    "SYNC_DOWNLOAD_ERROR index=$index " +
+                            "mediaId=$mediaId " +
+                            "nombre=$displayName " +
+                            "storagePath=$storagePath",
+                    e
+                )
+
+                registrarDiagnostico(
+                    uid = uid,
+                    etapa = "downloadMedia_item",
+                    error = e,
+                    elemento = "$displayName | mediaId=$mediaId | " +
+                            "storagePath=$storagePath"
+                )
+
+                throw e
+            }
         }
+
         Log.d(TAG, "Media descargados: ${snapshot.size()}")
     }
+
 
     private suspend fun downloadMediaFile(
         mediaId: String,
@@ -613,6 +716,111 @@ class CloudSyncRepository(
             "Verificación media local: total=${mediaItems.size}, existentes=$existentes, faltantes=$faltantes"
         )
     }
+
+
+    private suspend fun <T> ejecutarEtapa(
+        uid: String,
+        nombre: String,
+        accion: suspend () -> T
+    ): T {
+        Log.d(TAG, "SYNC_START etapa=$nombre")
+
+        try {
+            val resultado = accion()
+            Log.d(TAG, "SYNC_OK etapa=$nombre")
+            return resultado
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: Exception) {
+            Log.e(TAG, "SYNC_ERROR etapa=$nombre", e)
+
+            registrarDiagnostico(
+                uid = uid,
+                etapa = nombre,
+                error = e
+            )
+
+            throw e
+        }
+    }
+
+
+
+    private suspend fun registrarDiagnostico(
+        uid: String,
+        etapa: String,
+        error: Throwable,
+        elemento: String? = null
+    ) {
+        val fecha = System.currentTimeMillis()
+
+        val stackTrace = StringWriter().also {
+            error.printStackTrace(PrintWriter(it))
+        }.toString().take(12000)
+
+        val storageError = error as? StorageException
+        val firebaseError = error as? FirebaseException
+
+        val diagnostico: Map<String, Any> = mapOf(
+            "timestamp" to fecha,
+            "fecha" to SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                Locale.getDefault()
+            ).format(Date(fecha)),
+            "etapa" to etapa,
+            "elemento" to (elemento ?: ""),
+            "tipoError" to error.javaClass.name,
+            "mensaje" to (error.message ?: "Sin mensaje"),
+            "firebaseCode" to (firebaseError?.cause ?: ""),
+            "storageErrorCode" to (storageError?.errorCode ?: -1),
+            "httpResultCode" to (storageError?.httpResultCode ?: -1),
+            "stackTrace" to stackTrace
+        )
+
+        // 1. Guardar primero en el almacenamiento privado del dispositivo.
+        try {
+            val archivo = File(context.filesDir, "sync_errors.log")
+
+            archivo.appendText(
+                "\n\n=== ERROR DE SINCRONIZACION ===\n" +
+                        diagnostico.entries.joinToString("\n") {
+                            "${it.key}=${it.value}"
+                        } +
+                        "\n"
+            )
+
+            Log.d(TAG, "Diagnóstico guardado localmente")
+
+        } catch (localError: Exception) {
+            Log.e(
+                TAG,
+                "No se pudo guardar el diagnóstico local",
+                localError
+            )
+        }
+
+        // 2. Intentar guardar el diagnóstico en Firebase.
+        try {
+            firestore.collection("users")
+                .document(uid)
+                .collection("sync_errors")
+                .add(diagnostico)
+                .await()
+
+            Log.d(TAG, "Diagnóstico enviado a Firestore")
+
+        } catch (remoteError: Exception) {
+            Log.e(
+                TAG,
+                "No se pudo enviar el diagnóstico remoto",
+                remoteError
+            )
+        }
+    }
+
+
 
 
     private data class RemoteMediaInfo(

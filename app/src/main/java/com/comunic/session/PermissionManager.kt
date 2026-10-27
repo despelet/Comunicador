@@ -5,6 +5,8 @@ class PermissionManager(
 ) {
 
     fun canDeleteMedia(): Boolean {
+        if (!sessionManager.isRoleControlEnabled()) return true
+
         return when (sessionManager.getUserMode()) {
             UserMode.PATIENT -> false
             UserMode.TUTOR -> true
@@ -13,6 +15,8 @@ class PermissionManager(
     }
 
     fun canEditMedia(): Boolean {
+        if (!sessionManager.isRoleControlEnabled()) return true
+
         return when (sessionManager.getUserMode()) {
             UserMode.PATIENT -> false
             UserMode.TUTOR -> true
@@ -32,11 +36,13 @@ class PermissionManager(
         return when (sessionManager.getUserMode()) {
             UserMode.PATIENT -> true
             UserMode.TUTOR -> true
-           // UserMode.PROFESSIONAL -> true
+            //UserMode.PROFESSIONAL -> true
         }
     }
 
     fun canAccessTrash(): Boolean {
+        if (!sessionManager.isRoleControlEnabled()) return true
+
         return when (sessionManager.getUserMode()) {
             UserMode.PATIENT -> false
             UserMode.TUTOR -> true
@@ -52,17 +58,25 @@ class PermissionManager(
         }
     }
 
-    // categorias
+    // =========================
+    // CATEGORÍAS
+    // =========================
+
     fun canDeleteCategory(): Boolean {
+        if (!sessionManager.isRoleControlEnabled()) return true
+
         return sessionManager.isTutor()
     }
 
     fun canRemoveItemFromCategory(): Boolean {
+        if (!sessionManager.isRoleControlEnabled()) return true
+
         return sessionManager.isTutor()
     }
 
     fun canDisablePacks(): Boolean {
+        if (!sessionManager.isRoleControlEnabled()) return true
+
         return sessionManager.isTutor()
     }
-
 }

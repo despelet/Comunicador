@@ -5,6 +5,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.parcelize")
     id("com.google.gms.google-services")
 }
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" &&
+            requested.name == "kotlin-stdlib"
+        ) {
+            useVersion("1.9.24")
+        }
+    }
+}
 
 android {
     namespace = "com.comunic"
@@ -82,6 +91,7 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.constraintlayout)
+    //implementation(libs.play.services.cast.framework)
 
 
     testImplementation(libs.junit)

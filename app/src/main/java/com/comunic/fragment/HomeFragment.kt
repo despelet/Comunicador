@@ -1192,49 +1192,131 @@ class HomeFragment : Fragment(),
             if (tieneContenido) View.VISIBLE else View.GONE
     }
 
-    fun solicitarContrasena() {
+//    fun solicitarContrasena() {
+//
+//        val view = layoutInflater.inflate(R.layout.dialog_contrasena, null)
+//
+//        val editPassword = view.findViewById<TextInputEditText>(R.id.editPassword)
+//        val btnAceptar = view.findViewById<MaterialButton>(R.id.btnAceptar)
+//        val btnCancelar = view.findViewById<MaterialButton>(R.id.btnCancelar)
+//        val btnCerrar = view.findViewById<ImageButton>(R.id.btnCerrar)
+//
+//        val dialog = AlertDialog.Builder(
+//            requireContext(),
+//            R.style.ThemeOverlay_Comunic_AlertDialog
+//        )
+//            .setView(view)
+//            .create()
+//
+//        dialog.show()
+//
+//        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+//
+//        val width = (resources.displayMetrics.widthPixels * 0.85).toInt()
+//        dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+//
+//        btnAceptar.setOnClickListener {
+//
+//            val password = editPassword.text.toString()
+//
+//            if (password == "1234") {
+//                dialog.dismiss()
+//                activarModoEliminacion()
+//            } else {
+//                editPassword.error = "Contraseña incorrecta"
+//            }
+//        }
+//
+//        btnCancelar.setOnClickListener {
+//            dialog.dismiss()
+//        }
+//
+//        btnCerrar.setOnClickListener {
+//            dialog.dismiss()
+//        }
+//    }
+fun solicitarContrasena() {
 
-        val view = layoutInflater.inflate(R.layout.dialog_contrasena, null)
+    val sessionManager = SessionManager(requireContext())
 
-        val editPassword = view.findViewById<TextInputEditText>(R.id.editPassword)
-        val btnAceptar = view.findViewById<MaterialButton>(R.id.btnAceptar)
-        val btnCancelar = view.findViewById<MaterialButton>(R.id.btnCancelar)
-        val btnCerrar = view.findViewById<ImageButton>(R.id.btnCerrar)
+    // Si el control de roles está desactivado,
+    // no se solicita contraseña.
+    if (!sessionManager.isRoleControlEnabled()) {
+        activarModoEliminacion()
+        return
+    }
 
-        val dialog = AlertDialog.Builder(
-            requireContext(),
-            R.style.ThemeOverlay_Comunic_AlertDialog
+    val view = layoutInflater.inflate(
+        R.layout.dialog_contrasena,
+        null
+    )
+
+    val editPassword =
+        view.findViewById<TextInputEditText>(
+            R.id.editPassword
         )
-            .setView(view)
-            .create()
 
-        dialog.show()
+    val btnAceptar =
+        view.findViewById<MaterialButton>(
+            R.id.btnAceptar
+        )
 
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    val btnCancelar =
+        view.findViewById<MaterialButton>(
+            R.id.btnCancelar
+        )
 
-        val width = (resources.displayMetrics.widthPixels * 0.85).toInt()
-        dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    val btnCerrar =
+        view.findViewById<ImageButton>(
+            R.id.btnCerrar
+        )
 
-        btnAceptar.setOnClickListener {
+    val dialog = AlertDialog.Builder(
+        requireContext(),
+        R.style.ThemeOverlay_Comunic_AlertDialog
+    )
+        .setView(view)
+        .create()
 
-            val password = editPassword.text.toString()
+    dialog.show()
 
-            if (password == "1234") {
-                dialog.dismiss()
-                activarModoEliminacion()
-            } else {
-                editPassword.error = "Contraseña incorrecta"
-            }
-        }
+    dialog.window?.setBackgroundDrawable(
+        ColorDrawable(Color.TRANSPARENT)
+    )
 
-        btnCancelar.setOnClickListener {
+    val width =
+        (resources.displayMetrics.widthPixels * 0.85).toInt()
+
+    dialog.window?.setLayout(
+        width,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    )
+
+    btnAceptar.setOnClickListener {
+
+        val password =
+            editPassword.text.toString()
+
+        if (sessionManager.verifyTutorPassword(password)) {
+
             dialog.dismiss()
-        }
+            activarModoEliminacion()
 
-        btnCerrar.setOnClickListener {
-            dialog.dismiss()
+        } else {
+
+            editPassword.error =
+                "Contraseña incorrecta"
         }
     }
+
+    btnCancelar.setOnClickListener {
+        dialog.dismiss()
+    }
+
+    btnCerrar.setOnClickListener {
+        dialog.dismiss()
+    }
+}
 
     private var modoEliminacionActivo = false
     private fun activarModoEliminacion() {

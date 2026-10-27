@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="12dp"
+    app:cardCornerRadius="24dp"
+    app:cardBackgroundColor="@color/color5"
+    app:cardElevation="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/txtTitulo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Control de roles"
+            android:textStyle="bold"
+            android:textAllCaps="true"
+            android:textSize="22sp"
+            android:textColor="@color/color1"
+            android:gravity="start" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Configurá cómo se protegen las funciones de edición y administración de la aplicación"
+            android:textSize="15sp"
+            android:textColor="@color/color1"
+            android:layout_marginTop="24dp" />
+
+        <!-- Control de roles + Switch -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="24dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Control de roles usuario/tutor"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="@color/color1" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchControlRoles"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:showText="true"
+                android:textOn="ON"
+                android:textOff="OFF"
+                android:textSize="11sp"
+                android:textColor="@android:color/white"
+                android:thumb="@drawable/switch_thumb_bicom"
+                android:track="@drawable/switch_track_bicom"
+                app:thumbTint="@null"
+                app:trackTint="@null" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtEstado"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Activado"
+            android:textStyle="bold"
+            android:textSize="16sp"
+            android:textColor="@color/color1"
+            android:layout_marginTop="12dp" />
+
+        <TextView
+            android:id="@+id/txtDescripcion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Las funciones protegidas requieren la contraseña de tutor."
+            android:textSize="14sp"
+            android:textColor="@color/color1"
+            android:gravity="start"
+            android:layout_marginTop="6dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_marginTop="20dp">
+
+            <!-- CANCELAR -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCancelar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="CANCELAR"
+                android:textColor="@color/color1"
+                android:textSize="14sp"
+                android:background="@android:color/transparent"
+                app:backgroundTint="@android:color/transparent"
+                app:cornerRadius="12dp"
+                app:strokeWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp" />
+
+            <!-- GUARDAR -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGuardar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="GUARDAR"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:background="@drawable/gradient_purple"
+                app:backgroundTint="@null"
+                app:cornerRadius="12dp"
+                app:strokeWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:layout_marginStart="8dp" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

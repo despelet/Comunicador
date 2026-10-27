@@ -184,6 +184,42 @@ class SessionManager(
             .putBoolean(KEY_IMAGE_OPTIMIZATION_DONE, true)
             .apply()
 
+    fun isRoleControlEnabled(): Boolean {
+        return prefs.getBoolean(
+            KEY_ROLE_CONTROL_ENABLED,
+            true
+        )
+    }
+
+    fun setRoleControlEnabled(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(
+                KEY_ROLE_CONTROL_ENABLED,
+                enabled
+            )
+            .apply()
+    }
+
+    fun getTutorPassword(): String {
+        return prefs.getString(
+            KEY_TUTOR_PASSWORD,
+            DEFAULT_TUTOR_PASSWORD
+        ) ?: DEFAULT_TUTOR_PASSWORD
+    }
+
+    fun setTutorPassword(password: String) {
+        prefs.edit()
+            .putString(
+                KEY_TUTOR_PASSWORD,
+                password
+            )
+            .apply()
+    }
+
+    fun verifyTutorPassword(password: String): Boolean {
+        return password == getTutorPassword()
+    }
+
 
     companion object {
         private const val KEY_USER_MODE = "user_mode"
@@ -201,6 +237,11 @@ class SessionManager(
         private const val KEY_DISPLAY_NAME = "display_name"
 
         private const val KEY_IMAGE_OPTIMIZATION_DONE =  "image_optimization_done"
+
+        private const val KEY_ROLE_CONTROL_ENABLED = "role_control_enabled"
+        private const val KEY_TUTOR_PASSWORD = "tutor_password"
+
+        private const val DEFAULT_TUTOR_PASSWORD = "1234"
 
         }
 

@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
 
     private lateinit var btnPerfilActual: MaterialButton
     private lateinit var btnAdministrarPerfiles: MaterialButton
+    private lateinit var btnConfiguracion: MaterialButton
     private lateinit var btnExportar: MaterialButton
     private lateinit var btnImportar: MaterialButton
     private lateinit var tvControlParental: TextView
@@ -158,6 +159,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         //val drawer = navigationView.getHeaderView(0)
         btnPerfilActual = navigationView.findViewById(R.id.btnPerfilActual)
         btnAdministrarPerfiles = navigationView.findViewById(R.id.btnAdministrarPerfiles)
+        btnConfiguracion = navigationView.findViewById(R.id.btnConfiguracion)
         btnExportar = navigationView.findViewById(R.id.btnExportar)
         btnImportar = navigationView.findViewById(R.id.btnImportar)
         tvControlParental = navigationView.findViewById(R.id.tvControlParental)
@@ -268,6 +270,18 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
                 drawerLayout.closeDrawer(GravityCompat.START)
 
             }
+        }
+        btnConfiguracion.setOnClickListener {
+
+            supportFragmentManager.beginTransaction()
+                .replace(
+                    R.id.fragment_container,
+                    ConfiguracionFragment()
+                )
+                .addToBackStack(null)
+                .commit()
+
+            drawerLayout.closeDrawer(GravityCompat.START)
         }
         btnExportar.setOnClickListener {
 
@@ -632,6 +646,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
 
         //menu.findItem(R.id.nav_administrar_perfiles)?.isVisible =canManageProfiles
         btnAdministrarPerfiles.isVisible = canManageProfiles
+        btnConfiguracion.isVisible = sessionManager.isTutor()
 
 //        menu.findItem(R.id.nav_administrar_perfiles)?.title =
 //            if (sessionManager.isTutor()) {
@@ -1312,7 +1327,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         btnIngresar.setOnClickListener {
 
             val password = editPassword.text.toString()
-            if (password == "1234") {
+            if (sessionManager.verifyTutorPassword(password)) {
 
                 dialog.dismiss()
                 sessionManager.activateTutorMode()

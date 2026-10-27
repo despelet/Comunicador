@@ -1,18 +1,23 @@
 package com.comunic.dialog
 
 import android.app.Dialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.fragment.app.DialogFragment
 import com.comunic.R
 import com.google.android.material.button.MaterialButton
+import java.io.File
 
 class SyncProgressDialog : DialogFragment() {
 
@@ -25,6 +30,9 @@ class SyncProgressDialog : DialogFragment() {
     private lateinit var btnAceptar: MaterialButton
     private lateinit var btnCerrar: ImageButton
     var onCancelSync: (() -> Unit)? = null
+
+    private lateinit var btnCompartir: MaterialButton
+    private var archivoDiagnostico: File? = null
 
     override fun onCreateDialog(
         savedInstanceState: Bundle?
@@ -79,6 +87,16 @@ class SyncProgressDialog : DialogFragment() {
             onCancelSync?.invoke()
             dismiss()
         }
+        btnCompartir = view.findViewById(
+            R.id.btnCompartirDiagnostico
+        )
+        btnCompartir.setOnClickListener {
+            archivoDiagnostico?.let { archivo ->
+                compartirDiagnostico(archivo)
+            }
+        }
+        btnCompartir.visibility = View.GONE
+        btnCompartir.isEnabled = false
 
         return view
     }
@@ -139,14 +157,85 @@ class SyncProgressDialog : DialogFragment() {
     }
 
     fun finishError(
-        mensaje: String
+        mensaje: String,
+        archivo: File? = null
     ) {
-
         activity?.runOnUiThread {
             txtTitulo.text = "Error de sincronización"
             txtEstado.text = mensaje
+
             progressBar.isIndeterminate = false
+
+            txtDetalle.visibility = View.VISIBLE
+            txtDetalle.text = if (archivo?.exists() == true) {
+                "Podés compartir el archivo de diagnóstico para analizar el error."
+            } else {
+                "No se pudo generar el archivo de diagnóstico."
+            }
+
             btnAceptar.visibility = View.VISIBLE
+            btnCompartir.visibility = View.VISIBLE
+
+            archivoDiagnostico = archivo
+            btnCompartir.isEnabled = archivoDiagnostico?.exists() == true
+
+            btnCerrar.visibility = View.GONE
+        }
+    }
+
+    private fun compartirDiagnostico(archivo: File) {
+
+        if (!archivo.exists()) {
+            Toast.makeText(
+                requireContext(),
+                "El archivo de diagnóstico no está disponible",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        try {
+            val uri = FileProvider.getUriForFile(
+                requireContext(),
+                "${requireContext().packageName}.fileprovider",
+                archivo
+            )
+
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Error de sincronización BiCom")
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "Adjunto el diagnóstico técnico de un error de sincronización de BiCom."
+                )
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newUri(
+                    requireContext().contentResolver,
+                    archivo.name,
+                    uri
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+
+            startActivity(
+                Intent.createChooser(
+                    intent,
+                    "Compartir diagnóstico de BiCom"
+                )
+            )
+
+        } catch (e: Exception) {
+            Log.e(
+                "SyncProgressDialog",
+                "Error compartiendo diagnóstico",
+                e
+            )
+
+            Toast.makeText(
+                requireContext(),
+                "No se pudo abrir el menú para compartir",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 }

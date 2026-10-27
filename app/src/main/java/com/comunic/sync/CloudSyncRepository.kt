@@ -19,6 +19,7 @@ import com.google.firebase.storage.StorageException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.io.IOException
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -758,50 +759,100 @@ class CloudSyncRepository(
 
         val stackTrace = StringWriter().also {
             error.printStackTrace(PrintWriter(it))
-        }.toString().take(12000)
+        }.toString()
 
         val storageError = error as? StorageException
         val firebaseError = error as? FirebaseException
 
+        // StorageException sí expone errorCode.
+        // FirebaseException, de forma general, no tiene esa propiedad.
+        val codigoFirebase = when (firebaseError) {
+            is StorageException -> firebaseError.errorCode.toString()
+            else -> "N/A"
+        }
+
+        val fechaFormateada = SimpleDateFormat(
+            "yyyy-MM-dd HH:mm:ss",
+            Locale.getDefault()
+        ).format(Date(fecha))
+
         val diagnostico: Map<String, Any> = mapOf(
             "timestamp" to fecha,
-            "fecha" to SimpleDateFormat(
-                "yyyy-MM-dd HH:mm:ss",
-                Locale.getDefault()
-            ).format(Date(fecha)),
+            "fecha" to fechaFormateada,
             "etapa" to etapa,
             "elemento" to (elemento ?: ""),
             "tipoError" to error.javaClass.name,
             "mensaje" to (error.message ?: "Sin mensaje"),
-            "firebaseCode" to (firebaseError?.cause ?: ""),
+            "firebaseCode" to codigoFirebase,
             "storageErrorCode" to (storageError?.errorCode ?: -1),
             "httpResultCode" to (storageError?.httpResultCode ?: -1),
-            "stackTrace" to stackTrace
+            "stackTrace" to stackTrace.take(30000)
         )
 
-        // 1. Guardar primero en el almacenamiento privado del dispositivo.
-        try {
-            val archivo = File(context.filesDir, "sync_errors.log")
-
-            archivo.appendText(
-                "\n\n=== ERROR DE SINCRONIZACION ===\n" +
-                        diagnostico.entries.joinToString("\n") {
-                            "${it.key}=${it.value}"
-                        } +
-                        "\n"
+        // 1. Guardar primero el diagnóstico localmente.
+        // Esto permite compartir el archivo aunque falle Firebase.
+        val archivo = try {
+            val directorio = File(
+                context.filesDir,
+                "sync_diagnostics"
             )
 
-            Log.d(TAG, "Diagnóstico guardado localmente")
+            if (!directorio.exists() && !directorio.mkdirs()) {
+                throw IOException(
+                    "No se pudo crear el directorio de diagnósticos"
+                )
+            }
+
+            val nombre = "BiCom_error_sync_$fecha.txt"
+            val nuevoArchivo = File(directorio, nombre)
+
+            nuevoArchivo.writeText(
+                """
+            ==========================================
+            DIAGNÓSTICO DE SINCRONIZACIÓN BICOM
+            ==========================================
+
+            Fecha: $fechaFormateada
+            UID: $uid
+            Etapa: $etapa
+            Elemento: ${elemento ?: "No especificado"}
+
+            Tipo de error: ${error.javaClass.name}
+            Mensaje: ${error.message ?: "Sin mensaje"}
+
+            Código Firebase/Storage: $codigoFirebase
+            Código Storage: ${storageError?.errorCode ?: "N/A"}
+            Código HTTP: ${storageError?.httpResultCode ?: "N/A"}
+
+            ==========================================
+            STACK TRACE COMPLETO
+            ==========================================
+
+            $stackTrace
+            """.trimIndent()
+            )
+
+            ultimoArchivoDiagnostico = nuevoArchivo
+
+            Log.d(
+                TAG,
+                "Diagnóstico guardado en ${nuevoArchivo.absolutePath}"
+            )
+
+            nuevoArchivo
 
         } catch (localError: Exception) {
             Log.e(
                 TAG,
-                "No se pudo guardar el diagnóstico local",
+                "No se pudo guardar el archivo de diagnóstico",
                 localError
             )
+
+            null
         }
 
-        // 2. Intentar guardar el diagnóstico en Firebase.
+        // 2. Intentar enviar el diagnóstico a Firestore.
+        // Si falla, el archivo local sigue disponible.
         try {
             firestore.collection("users")
                 .document(uid)
@@ -814,13 +865,18 @@ class CloudSyncRepository(
         } catch (remoteError: Exception) {
             Log.e(
                 TAG,
-                "No se pudo enviar el diagnóstico remoto",
+                "No se pudo enviar el diagnóstico a Firebase. " +
+                        "El archivo local se conserva: ${archivo?.absolutePath}",
                 remoteError
             )
         }
     }
 
+    private var ultimoArchivoDiagnostico: File? = null
 
+    fun obtenerUltimoArchivoDiagnostico(): File? {
+        return ultimoArchivoDiagnostico?.takeIf { it.exists() }
+    }
 
 
     private data class RemoteMediaInfo(

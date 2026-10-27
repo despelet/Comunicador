@@ -26,6 +26,8 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
+
+
         <!-- X -->
         <ImageButton
             android:id="@+id/btnCerrar"
@@ -142,6 +144,17 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintBottom_toBottomOf="parent" />
+
+<!--        error  -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCompartirDiagnostico"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Compartir diagnóstico"
+            android:visibility="gone"
+            app:layout_constraintTop_toBottomOf="@id/btnAceptar"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

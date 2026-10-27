@@ -86,6 +86,9 @@ import kotlinx.coroutines.withContext
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.squareup.picasso.Picasso
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 
 class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelectedListener {
@@ -1465,25 +1468,53 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
     private fun sincronizarCuenta() {
 
         val syncDialog = SyncProgressDialog()
-        syncDialog.show(supportFragmentManager, "sync_dialog")
-        syncDialog.showIndeterminate("Preparando sincronización...")
+
+        syncDialog.show(
+            supportFragmentManager,
+            "sync_dialog"
+        )
+
+        syncDialog.showIndeterminate(
+            "Preparando sincronización..."
+        )
+
+        // Crear el repositorio fuera del try para poder recuperar
+        // el archivo de diagnóstico en caso de error.
+        val repo = CloudSyncRepository(this@MainActivity)
 
         val syncJob = lifecycleScope.launch {
             try {
-                val repo = CloudSyncRepository(this@MainActivity)
                 repo.uploadAll(syncDialog)
-                syncDialog.finishSuccess("Sincronización completada")
+
+                syncDialog.finishSuccess(
+                    "Sincronización completada"
+                )
+
+            } catch (e: CancellationException) {
+                // Si el usuario cancela, no mostrarlo como un error.
+                throw e
+
             } catch (e: Exception) {
+                Log.e(
+                    "CLOUD_SYNC",
+                    "Error durante la sincronización",
+                    e
+                )
+
+                val archivo = repo.obtenerUltimoArchivoDiagnostico()
+
                 syncDialog.finishError(
-                    e.message ?: "Error desconocido"
+                    mensaje = "No se pudo completar la sincronización. " +
+                            "Podés compartir el diagnóstico para identificar el problema.",
+                    archivo = archivo
                 )
             }
         }
+
         syncDialog.onCancelSync = {
             syncJob.cancel()
         }
     }
-
     private fun sincronizarDownload() {
 
         val syncDialog = SyncProgressDialog()
@@ -1497,24 +1528,45 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
             "Preparando descarga..."
         )
 
+        // Mantener la misma instancia para consultar el diagnóstico.
+        val repo = CloudSyncRepository(this@MainActivity)
+
         val syncJob = lifecycleScope.launch {
-
             try {
-
-                val repo = CloudSyncRepository(this@MainActivity)
                 repo.downloadAll(syncDialog)
+
                 SyncEvents.notifyDataChanged()
-                syncDialog.finishSuccess("Descarga completada")
+
+                syncDialog.finishSuccess(
+                    "Descarga completada"
+                )
+
+            } catch (e: CancellationException) {
+                // Respetar la cancelación de la corrutina.
+                throw e as Throwable
+
             } catch (e: Exception) {
+                Log.e(
+                    "CLOUD_SYNC",
+                    "Error durante la descarga",
+                    e
+                )
+
+                val archivo = repo.obtenerUltimoArchivoDiagnostico()
+
                 syncDialog.finishError(
-                    e.message ?: "Error desconocido"
+                    mensaje = "No se pudo completar la descarga. " +
+                            "Podés compartir el diagnóstico para identificar el problema.",
+                    archivo = archivo
                 )
             }
         }
+
         syncDialog.onCancelSync = {
             syncJob.cancel()
         }
     }
+
 
 
 

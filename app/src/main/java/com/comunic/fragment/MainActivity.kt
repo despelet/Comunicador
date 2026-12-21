@@ -120,6 +120,10 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
 
     private lateinit var bottomNav: BottomNavigationView
 
+    private lateinit var bannerModo: View
+    private lateinit var txtBannerModoTitulo: TextView
+    private lateinit var txtBannerModoDescripcion: TextView
+
     private var lastCapturedUri: Uri? = null
 
     private var mediaResultListener: MediaResultListener? = null
@@ -148,6 +152,16 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
                 .getCurrentUserId()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        bannerModo = findViewById(R.id.bannerModo)
+        txtBannerModoTitulo = findViewById(R.id.txtBannerModoTitulo)
+        txtBannerModoDescripcion =
+            findViewById(R.id.txtBannerModoDescripcion)
+
+        findViewById<ImageButton>(R.id.btnCerrarBannerModo)
+            .setOnClickListener {
+                cancelarModoActual()
+            }
 
         lifecycleScope.launch {
             val dao = AppDatabase.getDatabase(applicationContext).itemUsadoDao()
@@ -222,7 +236,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         // -------- BOTTOM BAR --------
         //bottomNav.menu.findItem(R.id.menu_sugeridos)?.isVisible = false
         bottomNav.labelVisibilityMode =
-            com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_SELECTED
+            com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
 
         // -------- MENU LATERAL --------
         //val drawerMenu = navigationView.menu
@@ -3055,6 +3069,50 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
                 ).show()
             }
         }
+    }
+
+    fun mostrarBannerModoEdicion() {
+        txtBannerModoTitulo.text = "Modo edición"
+        txtBannerModoDescripcion.text =
+            "Seleccioná el elemento que querés editar."
+
+        bannerModo.visibility = View.VISIBLE
+    }
+
+    fun mostrarBannerModoEliminacion() {
+        txtBannerModoTitulo.text = "Modo eliminación"
+        txtBannerModoDescripcion.text =
+            "Seleccioná los elementos que querés eliminar."
+
+        bannerModo.visibility = View.VISIBLE
+    }
+
+    fun ocultarBannerModo() {
+        bannerModo.visibility = View.GONE
+    }
+
+    private fun cancelarModoActual() {
+        val fragment =
+            supportFragmentManager.findFragmentById(
+                R.id.fragment_container
+            )
+
+        when (fragment) {
+            is HomeFragment -> {
+                fragment.cancelarModoEliminacion()
+            }
+
+            is Recientes -> {
+                fragment.cancelarModoEliminacion()
+                fragment.cancelarModoEdicion()
+            }
+
+            is Listas -> {
+                fragment.cancelarModoEdicion()
+            }
+        }
+
+        ocultarBannerModo()
     }
 
 

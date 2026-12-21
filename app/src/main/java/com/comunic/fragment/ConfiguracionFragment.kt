@@ -24,6 +24,10 @@ class ConfiguracionFragment : Fragment(R.layout.fragment_configuracion) {
         savedInstanceState: Bundle?
     ) {
         super.onViewCreated(view, savedInstanceState)
+        val txtSaludoCuenta = requireActivity()
+            .findViewById<TextView>(R.id.txtSaludoCuenta)
+
+        txtSaludoCuenta.visibility = View.GONE
 
         sessionManager = SessionManager(requireContext())
 
@@ -73,60 +77,88 @@ class ConfiguracionFragment : Fragment(R.layout.fragment_configuracion) {
                 R.id.confirmarContrasenaLayout
             )
 
+        val btnCancelar =
+            dialogView.findViewById<com.google.android.material.button.MaterialButton>(
+                R.id.btnCancelar
+            )
+
+        val btnGuardar =
+            dialogView.findViewById<com.google.android.material.button.MaterialButton>(
+                R.id.btnGuardar
+            )
+
         val dialog = AlertDialog.Builder(requireContext())
-            .setTitle("Cambiar contraseña")
             .setView(dialogView)
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Guardar", null)
             .create()
 
-        dialog.setOnShowListener {
+        btnCancelar.setOnClickListener {
+            dialog.dismiss()
+        }
 
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        btnGuardar.setOnClickListener {
 
-                val nueva =
-                    editNuevaContrasena.text?.toString()?.trim() ?: ""
+            val nueva =
+                editNuevaContrasena.text?.toString()?.trim() ?: ""
 
-                val confirmacion =
-                    editConfirmarContrasena.text?.toString()?.trim() ?: ""
+            val confirmacion =
+                editConfirmarContrasena.text?.toString()?.trim() ?: ""
 
-                nuevaContrasenaLayout.error = null
-                confirmarContrasenaLayout.error = null
+            nuevaContrasenaLayout.error = null
+            confirmarContrasenaLayout.error = null
 
-                when {
-                    nueva.isEmpty() -> {
-                        nuevaContrasenaLayout.error =
-                            "Ingresá una contraseña"
-                    }
+            when {
+                nueva.isEmpty() -> {
+                    nuevaContrasenaLayout.error =
+                        "Ingresá una contraseña"
+                }
 
-                    confirmacion.isEmpty() -> {
-                        confirmarContrasenaLayout.error =
-                            "Confirmá la contraseña"
-                    }
+                confirmacion.isEmpty() -> {
+                    confirmarContrasenaLayout.error =
+                        "Confirmá la contraseña"
+                }
 
-                    nueva != confirmacion -> {
-                        confirmarContrasenaLayout.error =
-                            "Las contraseñas no coinciden"
-                    }
+                nueva != confirmacion -> {
+                    confirmarContrasenaLayout.error =
+                        "Las contraseñas no coinciden"
+                }
 
-                    else -> {
-                        sessionManager.setTutorPassword(nueva)
+                else -> {
+                    sessionManager.setTutorPassword(nueva)
 
-                        dialog.dismiss()
+                    dialog.dismiss()
 
-                        Toast.makeText(
-                            requireContext(),
-                            "Contraseña actualizada",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    mostrarSnackbar(
+                        "Contraseña actualizada",
+                        TipoSnackbar.EXITO
+                    )
                 }
             }
         }
 
-        dialog.show()
-    }
+        dialog.setOnShowListener {
 
+            dialog.window?.setBackgroundDrawableResource(
+                android.R.color.transparent
+            )
+
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.90).toInt(),
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        dialog.show()
+
+        dialog.window?.setBackgroundDrawableResource(
+            android.R.color.transparent
+        )
+
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90).toInt(),
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+    }
     private fun mostrarControlRoles() {
 
         val vista = layoutInflater.inflate(
@@ -343,6 +375,13 @@ class ConfiguracionFragment : Fragment(R.layout.fragment_configuracion) {
             txtDescripcion.text =
                 "Las funciones protegidas quedan disponibles sin contraseña. Tanto el usuario como el tutor podrán editar y eliminar elementos."
         }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+
+        activity?.findViewById<TextView>(R.id.txtSaludoCuenta)
+            ?.visibility = View.VISIBLE
     }
 
 

@@ -1322,6 +1322,7 @@ fun solicitarContrasena() {
     private fun activarModoEliminacion() {
         modoEliminacionActivo = true
         mediaAdapter.setModoEliminacion(true)
+        (activity as? MainActivity)?.mostrarBannerModoEliminacion()
         Toast.makeText(requireContext(), "Modo eliminación activado", Toast.LENGTH_SHORT).show()
     }
 
@@ -1401,10 +1402,11 @@ private fun eliminarElementosSeleccionados(lista: List<ItemLista>) {
     }
 }
 
-    private fun cancelarModoEliminacion() {
+     fun cancelarModoEliminacion() {
         modoEliminacionActivo = false
         mediaAdapter.setModoEliminacion(false)
         Toast.makeText(requireContext(), "Modo eliminación cancelado", Toast.LENGTH_SHORT).show()
+        (activity as? MainActivity)?.ocultarBannerModo()
     }
 
 

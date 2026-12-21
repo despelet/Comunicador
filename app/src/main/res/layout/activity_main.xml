@@ -65,6 +65,62 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
+        <!-- Aviso persistente para los modos de edición y eliminación -->
+        <LinearLayout
+            android:id="@+id/bannerModo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="12dp"
+            android:background="@drawable/bg_banner_modo"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/txtBannerModoTitulo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Modo edición"
+                    android:textColor="@android:color/white"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtBannerModoDescripcion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Seleccioná el elemento que querés editar."
+                    android:textColor="@android:color/white"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnCerrarBannerModo"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Salir del modo actual"
+                android:padding="10dp"
+                android:src="@drawable/ic_close"
+                app:tint="@android:color/white" />
+
+        </LinearLayout>
+
         <!-- Aquí se cargan tus fragments -->
         <FrameLayout
             android:id="@+id/fragment_container"
@@ -81,7 +137,7 @@
             app:itemTextColor="@color/color1"
             app:itemIconTint="@color/color1"
             app:menu="@menu/bottom_nav_menu"
-            app:labelVisibilityMode="selected"
+            app:labelVisibilityMode="labeled"
             app:itemHorizontalTranslationEnabled="true"/>
 
     </LinearLayout>

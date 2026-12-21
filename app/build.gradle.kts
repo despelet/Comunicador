@@ -23,10 +23,10 @@ android {
 
     defaultConfig {
         applicationId = "com.comunic"
-        minSdk = 23
-        targetSdk = 35
-        versionCode = 14
-        versionName = "1.14"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 16
+        versionName = "1.16"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

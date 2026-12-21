@@ -22,8 +22,8 @@
             android:text="Configuración"
             android:textAllCaps="true"
             android:textStyle="bold"
-            android:textSize="18sp"
-            android:textColor="@color/color7"
+            android:textSize="22sp"
+            android:textColor="@color/color1"
             android:layout_marginBottom="8dp"/>
 
 

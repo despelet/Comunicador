@@ -766,6 +766,7 @@ fun solicitarContrasena() {
         modoEliminacionActivo = true
         mediaAdapter.setModoEliminacion(true)
         actualizarPanelSeleccion(mediaAdapter.obtenerSeleccionados().size)
+        (activity as? MainActivity)?.mostrarBannerModoEliminacion()
         Toast.makeText(requireContext(), "Modo eliminación activado", Toast.LENGTH_SHORT).show()
     }
 
@@ -870,10 +871,11 @@ fun solicitarContrasena() {
         }
     }
 
-    private fun cancelarModoEliminacion() {
+     fun cancelarModoEliminacion() {
         modoEliminacionActivo = false
         mediaAdapter.setModoEliminacion(false)
         actualizarPanelSeleccion(0) // reinicio contador
+         (activity as? MainActivity)?.ocultarBannerModo()
         Toast.makeText(requireContext(), "Modo eliminación cancelado", Toast.LENGTH_SHORT).show()
     }
 
@@ -2872,7 +2874,7 @@ fun solicitarContrasena() {
         if (::mediaAdapter.isInitialized) {
             mediaAdapter.setModoEdicion(true)
         }
-
+        (activity as? MainActivity)?.mostrarBannerModoEdicion()
         Toast.makeText(
             requireContext(),
             "Seleccione el elemento que desea editar",
@@ -2887,6 +2889,7 @@ fun solicitarContrasena() {
         if (::mediaAdapter.isInitialized) {
             mediaAdapter.setModoEdicion(false)
         }
+        (activity as? MainActivity)?.ocultarBannerModo()
     }
 
     fun recargarMedia() {

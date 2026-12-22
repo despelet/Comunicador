@@ -61,6 +61,22 @@
                 android:textColor="@color/color7"
                 app:iconPadding="12dp"/>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnConfiguracion"
+                style="@style/DrawerButton"
+                android:layout_width="match_parent"
+                android:layout_marginHorizontal="10dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Configuración"
+                android:textSize="16sp"
+                android:gravity="start|center_vertical"
+                app:icon="@drawable/accesibility"
+                app:iconTint="@color/color7"
+                android:textColor="@color/color7"
+                app:iconPadding="12dp"
+                android:visibility="gone"/>
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"

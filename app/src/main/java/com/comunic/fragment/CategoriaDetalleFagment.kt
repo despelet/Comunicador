@@ -127,41 +127,6 @@ class CategoriaDetalleFragment :
         (activity as? MainActivity)?.setMediaResultListener(null)
     }
 
-    /*override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        val categoryId = requireArguments().getString("categoryId")!!
-        val categoryName = requireArguments().getString("categoryName")!!
-        binding.txtTitulo.text = categoryName
-
-        val db = AppDatabase.getDatabase(requireContext())
-
-        // IMPORTANTE: en onViewCreated ya existe viewLifecycleOwner
-        viewLifecycleOwner.lifecycleScope.launch {
-            val pictosDb = db.pictogramDao().getPictosForCategory(categoryId)
-
-            val pictos = pictosDb.map {
-                PictoUi(
-                    pictogramId = it.pictogramId,
-                    label = it.label,
-                    imagePath = it.imageUri
-                )
-            }
-
-            binding.recyclerPictos.layoutManager = GridLayoutManager(requireContext(), 3)
-            binding.recyclerPictos.adapter = PictosAdapter(
-                pictos = pictos,
-                onClick = { picto ->
-                    RankingManager.getInstance(requireContext())
-                        .registrarUso(picto.pictogramId)
-
-                    // TTS o lo que quieras
-                    // palabraAudio(picto.label)
-                }
-            )
-
-        }
-    } */
 
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

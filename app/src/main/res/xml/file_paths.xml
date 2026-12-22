@@ -13,5 +13,9 @@
 
     <!-- Permite el acceso a archivos en la carpeta externa de videos de la aplicación -->
     <external-path name="external_files_videos" path="Movies/Comunic/" />
+
+    <files-path
+        name="sync_diagnostics"
+        path="sync_diagnostics/" />
 </paths>
 <!-- <cache-path name="exported_zip" path="archivos_exportados.zip" />-->

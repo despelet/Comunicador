@@ -86,6 +86,9 @@ import kotlinx.coroutines.withContext
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.squareup.picasso.Picasso
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 
 class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelectedListener {
@@ -97,6 +100,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
 
     private lateinit var btnPerfilActual: MaterialButton
     private lateinit var btnAdministrarPerfiles: MaterialButton
+    private lateinit var btnConfiguracion: MaterialButton
     private lateinit var btnExportar: MaterialButton
     private lateinit var btnImportar: MaterialButton
     private lateinit var tvControlParental: TextView
@@ -115,6 +119,10 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
 
 
     private lateinit var bottomNav: BottomNavigationView
+
+    private lateinit var bannerModo: View
+    private lateinit var txtBannerModoTitulo: TextView
+    private lateinit var txtBannerModoDescripcion: TextView
 
     private var lastCapturedUri: Uri? = null
 
@@ -145,6 +153,16 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        bannerModo = findViewById(R.id.bannerModo)
+        txtBannerModoTitulo = findViewById(R.id.txtBannerModoTitulo)
+        txtBannerModoDescripcion =
+            findViewById(R.id.txtBannerModoDescripcion)
+
+        findViewById<ImageButton>(R.id.btnCerrarBannerModo)
+            .setOnClickListener {
+                cancelarModoActual()
+            }
+
         lifecycleScope.launch {
             val dao = AppDatabase.getDatabase(applicationContext).itemUsadoDao()
             dao.getAllItemsUsados(userId) // o cualquier consulta mínima
@@ -158,6 +176,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         //val drawer = navigationView.getHeaderView(0)
         btnPerfilActual = navigationView.findViewById(R.id.btnPerfilActual)
         btnAdministrarPerfiles = navigationView.findViewById(R.id.btnAdministrarPerfiles)
+        btnConfiguracion = navigationView.findViewById(R.id.btnConfiguracion)
         btnExportar = navigationView.findViewById(R.id.btnExportar)
         btnImportar = navigationView.findViewById(R.id.btnImportar)
         tvControlParental = navigationView.findViewById(R.id.tvControlParental)
@@ -217,7 +236,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         // -------- BOTTOM BAR --------
         //bottomNav.menu.findItem(R.id.menu_sugeridos)?.isVisible = false
         bottomNav.labelVisibilityMode =
-            com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_SELECTED
+            com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
 
         // -------- MENU LATERAL --------
         //val drawerMenu = navigationView.menu
@@ -268,6 +287,18 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
                 drawerLayout.closeDrawer(GravityCompat.START)
 
             }
+        }
+        btnConfiguracion.setOnClickListener {
+
+            supportFragmentManager.beginTransaction()
+                .replace(
+                    R.id.fragment_container,
+                    ConfiguracionFragment()
+                )
+                .addToBackStack(null)
+                .commit()
+
+            drawerLayout.closeDrawer(GravityCompat.START)
         }
         btnExportar.setOnClickListener {
 
@@ -632,6 +663,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
 
         //menu.findItem(R.id.nav_administrar_perfiles)?.isVisible =canManageProfiles
         btnAdministrarPerfiles.isVisible = canManageProfiles
+        btnConfiguracion.isVisible = sessionManager.isTutor()
 
 //        menu.findItem(R.id.nav_administrar_perfiles)?.title =
 //            if (sessionManager.isTutor()) {
@@ -1312,7 +1344,7 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
         btnIngresar.setOnClickListener {
 
             val password = editPassword.text.toString()
-            if (password == "1234") {
+            if (sessionManager.verifyTutorPassword(password)) {
 
                 dialog.dismiss()
                 sessionManager.activateTutorMode()
@@ -1450,25 +1482,53 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
     private fun sincronizarCuenta() {
 
         val syncDialog = SyncProgressDialog()
-        syncDialog.show(supportFragmentManager, "sync_dialog")
-        syncDialog.showIndeterminate("Preparando sincronización...")
+
+        syncDialog.show(
+            supportFragmentManager,
+            "sync_dialog"
+        )
+
+        syncDialog.showIndeterminate(
+            "Preparando sincronización..."
+        )
+
+        // Crear el repositorio fuera del try para poder recuperar
+        // el archivo de diagnóstico en caso de error.
+        val repo = CloudSyncRepository(this@MainActivity)
 
         val syncJob = lifecycleScope.launch {
             try {
-                val repo = CloudSyncRepository(this@MainActivity)
                 repo.uploadAll(syncDialog)
-                syncDialog.finishSuccess("Sincronización completada")
+
+                syncDialog.finishSuccess(
+                    "Sincronización completada"
+                )
+
+            } catch (e: CancellationException) {
+                // Si el usuario cancela, no mostrarlo como un error.
+                throw e
+
             } catch (e: Exception) {
+                Log.e(
+                    "CLOUD_SYNC",
+                    "Error durante la sincronización",
+                    e
+                )
+
+                val archivo = repo.obtenerUltimoArchivoDiagnostico()
+
                 syncDialog.finishError(
-                    e.message ?: "Error desconocido"
+                    mensaje = "No se pudo completar la sincronización. " +
+                            "Podés compartir el diagnóstico para identificar el problema.",
+                    archivo = archivo
                 )
             }
         }
+
         syncDialog.onCancelSync = {
             syncJob.cancel()
         }
     }
-
     private fun sincronizarDownload() {
 
         val syncDialog = SyncProgressDialog()
@@ -1482,24 +1542,45 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
             "Preparando descarga..."
         )
 
+        // Mantener la misma instancia para consultar el diagnóstico.
+        val repo = CloudSyncRepository(this@MainActivity)
+
         val syncJob = lifecycleScope.launch {
-
             try {
-
-                val repo = CloudSyncRepository(this@MainActivity)
                 repo.downloadAll(syncDialog)
+
                 SyncEvents.notifyDataChanged()
-                syncDialog.finishSuccess("Descarga completada")
+
+                syncDialog.finishSuccess(
+                    "Descarga completada"
+                )
+
+            } catch (e: CancellationException) {
+                // Respetar la cancelación de la corrutina.
+                throw e as Throwable
+
             } catch (e: Exception) {
+                Log.e(
+                    "CLOUD_SYNC",
+                    "Error durante la descarga",
+                    e
+                )
+
+                val archivo = repo.obtenerUltimoArchivoDiagnostico()
+
                 syncDialog.finishError(
-                    e.message ?: "Error desconocido"
+                    mensaje = "No se pudo completar la descarga. " +
+                            "Podés compartir el diagnóstico para identificar el problema.",
+                    archivo = archivo
                 )
             }
         }
+
         syncDialog.onCancelSync = {
             syncJob.cancel()
         }
     }
+
 
 
 
@@ -2988,6 +3069,50 @@ class MainActivity : AppCompatActivity(),  NavigationView.OnNavigationItemSelect
                 ).show()
             }
         }
+    }
+
+    fun mostrarBannerModoEdicion() {
+        txtBannerModoTitulo.text = "Modo edición"
+        txtBannerModoDescripcion.text =
+            "Seleccioná el elemento que querés editar."
+
+        bannerModo.visibility = View.VISIBLE
+    }
+
+    fun mostrarBannerModoEliminacion() {
+        txtBannerModoTitulo.text = "Modo eliminación"
+        txtBannerModoDescripcion.text =
+            "Seleccioná los elementos que querés eliminar."
+
+        bannerModo.visibility = View.VISIBLE
+    }
+
+    fun ocultarBannerModo() {
+        bannerModo.visibility = View.GONE
+    }
+
+    private fun cancelarModoActual() {
+        val fragment =
+            supportFragmentManager.findFragmentById(
+                R.id.fragment_container
+            )
+
+        when (fragment) {
+            is HomeFragment -> {
+                fragment.cancelarModoEliminacion()
+            }
+
+            is Recientes -> {
+                fragment.cancelarModoEliminacion()
+                fragment.cancelarModoEdicion()
+            }
+
+            is Listas -> {
+                fragment.cancelarModoEdicion()
+            }
+        }
+
+        ocultarBannerModo()
     }
 
 
